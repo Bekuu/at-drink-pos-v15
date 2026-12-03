@@ -1,3 +1,5 @@
+let cachedServerKey = process.env.MIDTRANS_SERVER_KEY || '';
+
 exports.handler = async (event) => {
   const headers = {
     'Access-Control-Allow-Origin': '*',
@@ -10,7 +12,10 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers, body: '' };
   }
 
-  if (event.httpMethod === 'GET') {
+  const qs = event.queryStringParameters || {};
+
+  // Jika dibuka langsung tanpa parameter, tampilkan status aktif
+  if (event.httpMethod === 'GET' && !qs.order_id && !qs.orderId && !qs.action) {
     return {
       statusCode: 200,
       headers,
@@ -19,16 +24,17 @@ exports.handler = async (event) => {
   }
 
   try {
-    const body = JSON.parse(event.body || '{}');
+    const body = event.body ? JSON.parse(event.body) : {};
 
-    // Ambil Server Key dari berbagai kemungkinan nama properti atau header Authorization
     let serverKey = (
       body.serverKey ||
       body.server_key ||
       body.midtransServerKey ||
       body.midtrans_server_key ||
       body.key ||
-      process.env.MIDTRANS_SERVER_KEY ||
+      qs.serverKey ||
+      qs.server_key ||
+      cachedServerKey ||
       ''
     ).trim();
 
@@ -48,28 +54,27 @@ exports.handler = async (event) => {
       };
     }
 
-    // Otomatis pakai Sandbox jika Server Key diawali SB-Mid-
-    const rawMode = String(body.mode || body.midtransMode || body.midtrans_mode || '').toLowerCase();
+    cachedServerKey = serverKey;
+
+    const rawMode = String(body.mode || body.midtransMode || qs.mode || '').toLowerCase();
     const isProd =
       !serverKey.startsWith('SB-Mid-') &&
-      (rawMode === 'production' || rawMode === 'prod' || body.isProduction === true || body.is_production === true);
+      (rawMode === 'production' || rawMode === 'prod' || body.isProduction === true);
     const baseUrl = isProd ? 'https://api.midtrans.com' : 'https://api.sandbox.midtrans.com';
 
     const authHeader = 'Basic ' + Buffer.from(serverKey + ':').toString('base64');
-    const action = String(body.action || body.type || '').toLowerCase();
+    const action = String(body.action || body.type || qs.action || '').toLowerCase();
     const grossAmount = Math.round(
       Number(body.grossAmount || body.gross_amount || body.amount || body.total || 0)
     );
-    const orderId = body.orderId || body.order_id || '';
+    const orderId = (body.orderId || body.order_id || qs.orderId || qs.order_id || '').trim();
 
-    // 1. Deteksi Tes Koneksi (lewat flag/action test maupun request tanpa nominal & orderId)
+    // 1. Tes Koneksi
     const isTestRequest =
       action.includes('test') ||
       action.includes('ping') ||
       action.includes('conn') ||
       body.test === true ||
-      body.isTest === true ||
-      body.is_test === true ||
       (!grossAmount && !orderId);
 
     if (isTestRequest) {
@@ -98,20 +103,26 @@ exports.handler = async (event) => {
       };
     }
 
-    // 2. Cek Status Transaksi (Polling)
-    if (action === 'status' || action === 'check' || (!grossAmount && orderId)) {
+    // 2. Cek Status Pembayaran (GET maupun POST)
+    if (event.httpMethod === 'GET' || action === 'status' || action === 'check' || (!grossAmount && orderId)) {
       const statusRes = await fetch(`${baseUrl}/v2/${encodeURIComponent(orderId)}/status`, {
         method: 'GET',
         headers: { Accept: 'application/json', Authorization: authHeader },
       });
       const statusData = await statusRes.json();
+      const txStatus = String(statusData.transaction_status || '').toLowerCase();
+      const isPaid = txStatus === 'settlement' || txStatus === 'capture';
+
       return {
         statusCode: 200,
         headers,
         body: JSON.stringify({
           ok: true,
+          paid: isPaid,
+          isPaid: isPaid,
+          lunas: isPaid,
           ...statusData,
-          orderId: statusData.order_id,
+          orderId: statusData.order_id || orderId,
           transactionStatus: statusData.transaction_status,
         }),
       };
