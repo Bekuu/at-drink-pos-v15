@@ -11,3 +11,4 @@
   from = "/api/midtrans-webhook"
   to = "/.netlify/functions/midtrans-webhook"
   status = 200
+ 
