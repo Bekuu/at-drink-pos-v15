@@ -20,10 +20,25 @@ exports.handler = async (event) => {
 
   try {
     const body = JSON.parse(event.body || '{}');
-    const serverKey = (body.serverKey || body.server_key || process.env.MIDTRANS_SERVER_KEY || '').trim();
-    const isProd = body.mode === 'production' || body.isProduction === true || body.is_production === true;
-    const baseUrl = isProd ? 'https://api.midtrans.com' : 'https://api.sandbox.midtrans.com';
-    const action = (body.action || 'create').toLowerCase();
+
+    // Ambil Server Key dari berbagai kemungkinan nama properti atau header Authorization
+    let serverKey = (
+      body.serverKey ||
+      body.server_key ||
+      body.midtransServerKey ||
+      body.midtrans_server_key ||
+      body.key ||
+      process.env.MIDTRANS_SERVER_KEY ||
+      ''
+    ).trim();
+
+    if (!serverKey && event.headers && event.headers.authorization) {
+      const auth = event.headers.authorization;
+      if (auth.startsWith('Basic ')) {
+        const decoded = Buffer.from(auth.slice(6), 'base64').toString('utf8');
+        serverKey = decoded.replace(/:$/, '').trim();
+      }
+    }
 
     if (!serverKey) {
       return {
@@ -33,32 +48,59 @@ exports.handler = async (event) => {
       };
     }
 
-    const authHeader = 'Basic ' + Buffer.from(serverKey + ':').toString('base64');
+    // Otomatis pakai Sandbox jika Server Key diawali SB-Mid-
+    const rawMode = String(body.mode || body.midtransMode || body.midtrans_mode || '').toLowerCase();
+    const isProd =
+      !serverKey.startsWith('SB-Mid-') &&
+      (rawMode === 'production' || rawMode === 'prod' || body.isProduction === true || body.is_production === true);
+    const baseUrl = isProd ? 'https://api.midtrans.com' : 'https://api.sandbox.midtrans.com';
 
-    // 1. Tes Koneksi Server Key
-    if (action === 'test') {
+    const authHeader = 'Basic ' + Buffer.from(serverKey + ':').toString('base64');
+    const action = String(body.action || body.type || '').toLowerCase();
+    const grossAmount = Math.round(
+      Number(body.grossAmount || body.gross_amount || body.amount || body.total || 0)
+    );
+    const orderId = body.orderId || body.order_id || '';
+
+    // 1. Deteksi Tes Koneksi (lewat flag/action test maupun request tanpa nominal & orderId)
+    const isTestRequest =
+      action.includes('test') ||
+      action.includes('ping') ||
+      action.includes('conn') ||
+      body.test === true ||
+      body.isTest === true ||
+      body.is_test === true ||
+      (!grossAmount && !orderId);
+
+    if (isTestRequest) {
       const testRes = await fetch(`${baseUrl}/v2/ATDRINK-CONN-TEST/status`, {
         method: 'GET',
         headers: { Accept: 'application/json', Authorization: authHeader },
       });
+
       if (testRes.status === 401) {
         return {
           statusCode: 401,
           headers,
-          body: JSON.stringify({ ok: false, message: 'Server Key tidak valid atau ditolak Midtrans.' }),
+          body: JSON.stringify({ ok: false, message: 'Server Key ditolak Midtrans (401 Unauthorized).' }),
         };
       }
+
       return {
         statusCode: 200,
         headers,
-        body: JSON.stringify({ ok: true, message: 'Koneksi Midtrans berhasil!' }),
+        body: JSON.stringify({
+          ok: true,
+          status: 'ok',
+          mode: isProd ? 'production' : 'sandbox',
+          message: `Koneksi Midtrans (${isProd ? 'Production' : 'Sandbox'}) berhasil!`,
+        }),
       };
     }
 
     // 2. Cek Status Transaksi (Polling)
-    if (action === 'status' || action === 'check') {
-      const checkId = body.orderId || body.order_id;
-      const statusRes = await fetch(`${baseUrl}/v2/${encodeURIComponent(checkId)}/status`, {
+    if (action === 'status' || action === 'check' || (!grossAmount && orderId)) {
+      const statusRes = await fetch(`${baseUrl}/v2/${encodeURIComponent(orderId)}/status`, {
         method: 'GET',
         headers: { Accept: 'application/json', Authorization: authHeader },
       });
@@ -76,13 +118,11 @@ exports.handler = async (event) => {
     }
 
     // 3. Buat Transaksi QRIS Dinamis Baru
-    const orderId = body.orderId || body.order_id || `ATDRINK-${Date.now()}`;
-    const grossAmount = Math.round(Number(body.grossAmount || body.gross_amount || body.amount || 0));
-
+    const finalOrderId = orderId || `ATDRINK-${Date.now()}`;
     const payload = {
       payment_type: 'qris',
       transaction_details: {
-        order_id: orderId,
+        order_id: finalOrderId,
         gross_amount: grossAmount,
       },
     };
@@ -115,7 +155,6 @@ exports.handler = async (event) => {
       };
     }
 
-    // Ambil URL gambar QR resmi dari properti actions Midtrans
     const qrAction = Array.isArray(data.actions)
       ? data.actions.find((a) => a.name === 'generate-qr-code' || (a.url && a.url.includes('qr-code')))
       : null;
@@ -123,7 +162,7 @@ exports.handler = async (event) => {
     const qrUrl = qrAction
       ? qrAction.url
       : data.transaction_id
-      ? `${baseUrl}/v2/qris/${data.transaction_id}/qr-code`
+      ? `${baseUrl}/v2/gopay/${data.transaction_id}/qr-code`
       : '';
 
     return {
