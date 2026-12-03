@@ -6044,15 +6044,8 @@
     applyRole(currentRole);
   </script>
   <script>
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      });
-    }
-  </script>
-  <script>
 (function () {
-  // Tangkap URL gambar QR resmi dari setiap respons midtrans-qris
+  // Hanya tangkap URL saat QR baru dibuat (abaikan respons polling status)
   const origFetch = window.fetch;
   window.fetch = async function (...args) {
     const res = await origFetch.apply(this, args);
@@ -6061,19 +6054,28 @@
       if (reqUrl.includes('midtrans-qris')) {
         const clone = res.clone();
         clone.json().then((data) => {
+          const isNewCharge = Boolean(
+            data.qr_string || data.qrString || data.qr_url || data.qrUrl || Array.isArray(data.actions)
+          );
+          if (!isNewCharge) return;
+
           const actionObj = Array.isArray(data.actions)
             ? data.actions.find((a) => a.url && a.url.includes('qr-code'))
             : null;
+
           const foundUrl =
             data.qr_url ||
             data.qrUrl ||
             (actionObj && actionObj.url) ||
             (data.transaction_id
-              ? `https://api.sandbox.midtrans.com/v2/qris/${data.transaction_id}/qr-code`
+              ? `https://api.sandbox.midtrans.com/v2/gopay/${data.transaction_id}/qr-code`
               : '');
+
           if (foundUrl) {
             window.__atdrinkQrSimUrl = foundUrl;
+            window.__atdrinkQrOrderId = data.order_id || data.orderId || '';
             localStorage.setItem('atdrink_qr_sim_url', foundUrl);
+            localStorage.setItem('atdrink_qr_order_id', window.__atdrinkQrOrderId);
           }
         }).catch(() => {});
       }
@@ -6083,14 +6085,16 @@
 
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
     }
-    fallbackCopy(text);
   }
 
   function fallbackCopy(text) {
     const ta = document.createElement('textarea');
     ta.value = text;
+    ta.setAttribute('readonly', '');
     ta.style.position = 'fixed';
     ta.style.opacity = '0';
     document.body.appendChild(ta);
@@ -6099,36 +6103,59 @@
     document.body.removeChild(ta);
   }
 
-  // Munculkan tombol salin URL tepat di atas tombol Simulasi Bayar Sukses
+  // Bersihkan URL lama saat pesanan dibatalkan
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest('button');
+    if (btn && btn.textContent && btn.textContent.includes('Batalkan')) {
+      window.__atdrinkQrSimUrl = '';
+      window.__atdrinkQrOrderId = '';
+      localStorage.removeItem('atdrink_qr_sim_url');
+      localStorage.removeItem('atdrink_qr_order_id');
+    }
+  });
+
+  // Munculkan tombol dengan label Order ID agar terlihat selalu ter-update
   const observer = new MutationObserver(() => {
     const buttons = Array.from(document.querySelectorAll('button'));
     const simBtn = buttons.find((b) => b.textContent && b.textContent.includes('Simulasi Bayar Sukses'));
-    if (simBtn && !document.getElementById('btn-copy-qr-sim-url')) {
-      const copyBtn = document.createElement('button');
+    if (!simBtn) return;
+
+    const currentOrderId = window.__atdrinkQrOrderId || localStorage.getItem('atdrink_qr_order_id') || '';
+    const defaultLabel = currentOrderId
+      ? `Salin URL QR Simulator (${currentOrderId})`
+      : 'Salin URL QR Simulator';
+
+    let copyBtn = document.getElementById('btn-copy-qr-sim-url');
+    if (!copyBtn) {
+      copyBtn = document.createElement('button');
       copyBtn.id = 'btn-copy-qr-sim-url';
       copyBtn.type = 'button';
-      copyBtn.textContent = 'Salin URL QR Simulator';
       copyBtn.style.cssText =
         'width:100%;padding:12px 16px;margin-bottom:10px;border-radius:9999px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.14);color:#ffffff;font-weight:700;font-size:14px;cursor:pointer;';
       copyBtn.onclick = () => {
         const url = window.__atdrinkQrSimUrl || localStorage.getItem('atdrink_qr_sim_url') || '';
         if (!url) {
-          alert('URL QR belum tersedia. Buat ulang pesanan QRIS baru.');
+          alert('URL QR baru belum siap. Tunggu sebentar atau buat ulang pesanan QRIS.');
           return;
         }
         copyText(url);
         copyBtn.textContent = '✓ URL QR Tersalin! Tempel di Simulator';
         setTimeout(() => {
-          copyBtn.textContent = 'Salin URL QR Simulator';
-        }, 3000);
+          const latestId = window.__atdrinkQrOrderId || localStorage.getItem('atdrink_qr_order_id') || '';
+          copyBtn.textContent = latestId ? `Salin URL QR Simulator (${latestId})` : 'Salin URL QR Simulator';
+        }, 2500);
       };
       simBtn.parentNode.insertBefore(copyBtn, simBtn);
+    }
+
+    if (!copyBtn.textContent.startsWith('✓') && copyBtn.textContent !== defaultLabel) {
+      copyBtn.textContent = defaultLabel;
     }
   });
 
   observer.observe(document.body, { childList: true, subtree: true });
 })();
-  </script>
+</script>
   
 </body>
 </html>
