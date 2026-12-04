@@ -6810,7 +6810,26 @@
     ) {
       const phoneInput = document.getElementById('adl-phone-input');
       const phone = normalizePhone(phoneInput ? phoneInput.value : '');
+      const totalRp = detectCurrentCartTotal();
+      if (phone && totalRp >= 1000) {
+        const orderSig = `${phone}-${totalRp}-${Math.floor(Date.now() / 15000)}`;
+        if (!getCreditedOrders().includes(orderSig)) {
+          markOrderCredited(orderSig);
+          commitPointsNow(false);
+        }
+      }
+    }
+  });
 
-    <script src="/atdrink-addon.js" defer></script>
+  window.addEventListener('scroll', applyLayoutPolishes, { passive: true });
+
+  const uiObserver = new MutationObserver(() => {
+    applyLayoutPolishes();
+    enforceStaticQrisCustomerLock();
+    mountLoyaltyWidget();
+  });
+
+  uiObserver.observe(document.body, { childList: true, subtree: true });
+  setTimeout(
 </body>
 </html>
