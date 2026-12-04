@@ -6830,6 +6830,86 @@
   });
 
   uiObserver.observe(document.body, { childList: true, subtree: true });
-  setTimeout(
+    setTimeout(() => {
+    applyLayoutPolishes();
+    enforceStaticQrisCustomerLock();
+    mountLoyaltyWidget();
+
+    // Tampilkan kartu poin langsung di Mode Kasir meskipun keranjang masih kosong
+    if (!isCustomerModeActive() && !document.getElementById('atdrink-loyalty-card')) {
+      const btns = Array.from(document.querySelectorAll('button'));
+      const qrisPromoBtn = btns.find((b) => b.textContent && b.textContent.includes('QRIS &'));
+      const topBar = qrisPromoBtn && qrisPromoBtn.closest('div') && qrisPromoBtn.closest('div').parentElement;
+      if (topBar && topBar.parentElement) {
+        const anchor = document.createElement('div');
+        anchor.id = 'atdrink-loyalty-anchor';
+        anchor.style.cssText = 'padding: 0 12px; max-width: 100%;';
+        topBar.parentElement.insertBefore(anchor, topBar.nextSibling);
+
+        const card = document.createElement('div');
+        card.id = 'atdrink-loyalty-card';
+        card.innerHTML = `
+          <div class="adl-header">
+            <div class="adl-title">★ Poin Pelanggan</div>
+            <div class="adl-rate-badge">Rp 1.000 = 100 Poin</div>
+          </div>
+          <div class="adl-row">
+            <input id="adl-phone-input" type="tel" inputmode="numeric" placeholder="No. HP / WA Pelanggan (08...)" />
+            <input id="adl-name-input" type="text" placeholder="Nama (Opsional)" style="max-width:38%;" />
+          </div>
+          <div class="adl-stats">
+            <div>
+              <div class="adl-stat-label">Saldo Lama</div>
+              <div class="adl-stat-val" id="adl-val-current">0</div>
+            </div>
+            <div>
+              <div class="adl-stat-label">Poin Order Ini</div>
+              <div class="adl-stat-val plus" id="adl-val-earn">+0</div>
+            </div>
+            <div>
+              <div class="adl-stat-label">Saldo Akhir</div>
+              <div class="adl-stat-val" id="adl-val-final">0</div>
+            </div>
+          </div>
+          <div class="adl-actions">
+            <button type="button" class="adl-btn-redeem" id="adl-btn-redeem">Tukar 500 Poin</button>
+            <button type="button" class="adl-btn-primary" id="adl-btn-save">+ Simpan Poin</button>
+            <button type="button" class="adl-btn-list" id="adl-btn-list">Daftar</button>
+          </div>
+          <div id="atdrink-loyalty-member-list" style="display:none;"></div>
+        `;
+        anchor.appendChild(card);
+
+        document.getElementById('adl-phone-input').addEventListener('input', () => {
+          currentRedeem = 0;
+          refreshLoyaltyUI();
+        });
+        document.getElementById('adl-btn-redeem').addEventListener('click', () => {
+          const phone = normalizePhone(document.getElementById('adl-phone-input').value);
+          const members = loadMembers();
+          const bal = phone && members[phone] ? Number(members[phone].points || 0) : 0;
+          if (bal < 500) {
+            alert('Saldo pelanggan minimal 500 poin untuk ditukar.');
+            return;
+          }
+          currentRedeem = currentRedeem === 500 ? 0 : 500;
+          document.getElementById('adl-btn-redeem').textContent =
+            currentRedeem > 0 ? 'Batal Tukar (-500)' : 'Tukar 500 Poin';
+          refreshLoyaltyUI();
+        });
+        document.getElementById('adl-btn-save').addEventListener('click', () => {
+          commitPointsNow(true);
+        });
+        document.getElementById('adl-btn-list').addEventListener('click', () => {
+          showMemberList = !showMemberList;
+          refreshLoyaltyUI();
+        });
+        refreshLoyaltyUI();
+      }
+    }
+  }, 400);
+})();
+</script>
 </body>
 </html>
+
