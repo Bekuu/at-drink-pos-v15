@@ -6231,6 +6231,605 @@
   observer.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
-  
+  <style id="atdrink-ui-polish-v16">
+  /* 4. Perbaikan Garis Biru: Hilangkan geser kanan-kiri (oblak) & ruang putih tepi kanan */
+  html, body {
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
+    width: 100% !important;
+    position: relative !important;
+    overscroll-behavior-x: none !important;
+    box-sizing: border-box !important;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  /* Pastikan baris kontrol atas tidak melebar keluar layar HP */
+  #root > div, main, header, nav {
+    max-width: 100vw !important;
+  }
+
+  /* 2. Perbaikan Garis Oren: Bar kategori & sticky header semi-transparan lembut saat digulir */
+  .atdrink-sticky-glass {
+    background: rgba(28, 46, 36, 0.78) !important;
+    backdrop-filter: blur(12px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16) !important;
+    transition: background 0.25s ease, box-shadow 0.25s ease !important;
+  }
+
+  /* 3. Perbaikan Garis Merah: Kartu produk Self-Order Kiosk agar rapi & tidak offside */
+  .atdrink-kiosk-grid-fix {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  .atdrink-kiosk-card-fix {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 10px 6px !important;
+    overflow: hidden !important;
+  }
+
+  .atdrink-kiosk-card-fix * {
+    max-width: 100% !important;
+    overflow-wrap: break-word !important;
+    word-wrap: break-word !important;
+  }
+
+  /* Panel Sistem Poin Pelanggan di Tampilan Kasir */
+  #atdrink-loyalty-card {
+    background: #ffffff;
+    border: 1px solid #dce5de;
+    border-radius: 16px;
+    padding: 14px;
+    margin: 12px 0;
+    box-shadow: 0 2px 10px rgba(28, 46, 36, 0.06);
+    color: #1c2e24;
+    font-family: inherit;
+  }
+
+  #atdrink-loyalty-card .adl-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  #atdrink-loyalty-card .adl-title {
+    font-weight: 800;
+    font-size: 14px;
+    color: #1c2e24;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #atdrink-loyalty-card .adl-rate-badge {
+    background: #eef5f0;
+    color: #1e4d3b;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid #cde0d3;
+  }
+
+  #atdrink-loyalty-card .adl-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  #atdrink-loyalty-card input {
+    width: 100%;
+    min-width: 0;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid #cbd5ce;
+    font-size: 13px;
+    color: #1c2e24;
+    background: #f8faf8;
+    outline: none;
+  }
+
+  #atdrink-loyalty-card input:focus {
+    border-color: #1e4d3b;
+    background: #ffffff;
+  }
+
+  #atdrink-loyalty-card .adl-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    background: #f4f7f5;
+    border: 1px solid #e1e9e3;
+    border-radius: 12px;
+    padding: 8px;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+
+  #atdrink-loyalty-card .adl-stat-label {
+    font-size: 10px;
+    color: #5b6e62;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  #atdrink-loyalty-card .adl-stat-val {
+    font-size: 13px;
+    font-weight: 800;
+    color: #1c2e24;
+  }
+
+  #atdrink-loyalty-card .adl-stat-val.plus {
+    color: #15803d;
+  }
+
+  #atdrink-loyalty-card .adl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  #atdrink-loyalty-card button {
+    border: none;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+
+  #atdrink-loyalty-card button:active {
+    opacity: 0.8;
+  }
+
+  #atdrink-loyalty-card .adl-btn-primary {
+    background: #1e4d3b;
+    color: #ffffff;
+    flex: 1;
+  }
+
+  #atdrink-loyalty-card .adl-btn-redeem {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+  }
+
+  #atdrink-loyalty-card .adl-btn-list {
+    background: #eef2ef;
+    color: #1c2e24;
+  }
+
+  #atdrink-loyalty-member-list {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #d4dfd7;
+    font-size: 12px;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+</style>
+
+<script id="atdrink-ui-and-loyalty-script">
+(function () {
+  const POINTS_KEY = 'atdrink_member_points_v1';
+  const CREDITED_ORDERS_KEY = 'atdrink_credited_orders_v1';
+  let currentRedeem = 0;
+  let showMemberList = false;
+
+  function loadMembers() {
+    try {
+      return JSON.parse(localStorage.getItem(POINTS_KEY) || '{}');
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveMembers(data) {
+    localStorage.setItem(POINTS_KEY, JSON.stringify(data));
+  }
+
+  function getCreditedOrders() {
+    try {
+      return JSON.parse(localStorage.getItem(CREDITED_ORDERS_KEY) || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function markOrderCredited(sig) {
+    const list = getCreditedOrders();
+    if (!list.includes(sig)) {
+      list.push(sig);
+      if (list.length > 100) list.shift();
+      localStorage.setItem(CREDITED_ORDERS_KEY, JSON.stringify(list));
+    }
+  }
+
+  function normalizePhone(raw) {
+    let d = String(raw || '').replace(/\D/g, '');
+    if (d.startsWith('62')) d = '0' + d.slice(2);
+    return d;
+  }
+
+  // Konversi resmi: Rp 1.000 = 100 poin
+  function calcPointsFromRupiah(amount) {
+    const clean = Math.max(0, Number(amount) || 0);
+    return Math.floor(clean / 1000) * 100;
+  }
+
+  // Deteksi apakah sedang di Mode Kasir atau Layar Customer
+  function isCustomerModeActive() {
+    const btns = Array.from(document.querySelectorAll('button'));
+    const custBtn = btns.find((b) => b.textContent && b.textContent.includes('Layar Customer'));
+    const kasirBtn = btns.find((b) => b.textContent && b.textContent.includes('Mode Kasir'));
+    if (custBtn && kasirBtn) {
+      const custBg = getComputedStyle(custBtn).backgroundColor;
+      const kasirBg = getComputedStyle(kasirBtn).backgroundColor;
+      // Tombol aktif memakai latar hijau tua (#1c2e24 / #1e4d3b)
+      if (custBg && custBg !== 'rgba(0, 0, 0, 0)' && custBg !== 'transparent' && custBg !== kasirBg) {
+        const rgb = custBg.match(/\d+/g);
+        if (rgb && Number(rgb[0]) < 80 && Number(rgb[1]) < 110) return true;
+      }
+      if (kasirBg && kasirBg !== 'rgba(0, 0, 0, 0)' && kasirBg !== 'transparent' && kasirBg !== custBg) {
+        const rgb = kasirBg.match(/\d+/g);
+        if (rgb && Number(rgb[0]) < 80 && Number(rgb[1]) < 110) return false;
+      }
+    }
+    return Boolean(document.body.textContent && document.body.textContent.includes('Segarkan Harimu Bersama At'));
+  }
+
+  // Baca total belanja aktif dari tampilan Kasir
+  function detectCurrentCartTotal() {
+    const bodyText = document.body.innerText || '';
+    const patterns = [
+      /Total(?:\s+Bayar|\s+Tagihan|\s+Belanja)?\s*[:\n]?\s*Rp\.?\s*([\d.]+)/i,
+      /Subtotal\s*[:\n]?\s*Rp\.?\s*([\d.]+)/i
+    ];
+    for (const rx of patterns) {
+      const m = bodyText.match(rx);
+      if (m && m[1]) {
+        const num = Number(m[1].replace(/\./g, ''));
+        if (num >= 1000) return num;
+      }
+    }
+    return 0;
+  }
+
+  // 1. Perbaikan QRIS Statis: Sembunyikan tombol lanjutkan di Layar Customer
+  function enforceStaticQrisCustomerLock() {
+    const isCust = isCustomerModeActive();
+    const allButtons = Array.from(document.querySelectorAll('button'));
+    const bodyText = document.body.innerText || '';
+
+    // Deteksi layar pembayaran QRIS Statis (bukan QRIS Dinamis Midtrans otomatis)
+    const isDynamicMidtrans =
+      bodyText.includes('Menunggu pembayaran otomatis') ||
+      Boolean(document.getElementById('btn-copy-qr-sim-url'));
+
+    const isQrisPaymentScreen =
+      bodyText.includes('QRIS') &&
+      (bodyText.includes('Nominal') || bodyText.includes('Scan') || bodyText.includes('Pembayaran'));
+
+    const customerContinueKeywords = [
+      'Lanjutkan',
+      'Sudah Bayar',
+      'Konfirmasi Bayar',
+      'Konfirmasi Pembayaran',
+      'Selesai Bayar',
+      'Bayar Selesai'
+    ];
+
+    allButtons.forEach((btn) => {
+      if (btn.closest('#atdrink-loyalty-card')) return;
+      const txt = (btn.textContent || '').trim();
+      const isContinueBtn = customerContinueKeywords.some((kw) =>
+        txt.toLowerCase().includes(kw.toLowerCase())
+      );
+
+      if (!isContinueBtn) return;
+
+      if (isCust && isQrisPaymentScreen && !isDynamicMidtrans) {
+        if (btn.style.display !== 'none') {
+          btn.dataset.atdrinkHiddenStatic = '1';
+          btn.style.display = 'none';
+        }
+        if (btn.parentNode && !btn.parentNode.querySelector('.atdrink-static-qris-note')) {
+          const note = document.createElement('div');
+          note.className = 'atdrink-static-qris-note';
+          note.style.cssText =
+            'padding:12px 14px;border-radius:12px;background:rgba(234,197,79,0.16);border:1px solid rgba(234,197,79,0.45);color:#fef3c7;font-size:13px;font-weight:700;text-align:center;margin-top:8px;';
+          note.textContent = 'Silakan scan QRIS & tunjukkan bukti pembayaran ke kasir untuk dikonfirmasi.';
+          btn.parentNode.insertBefore(note, btn);
+        }
+      } else if (btn.dataset.atdrinkHiddenStatic === '1') {
+        btn.style.display = '';
+        delete btn.dataset.atdrinkHiddenStatic;
+        const oldNote = btn.parentNode && btn.parentNode.querySelector('.atdrink-static-qris-note');
+        if (oldNote) oldNote.remove();
+      }
+    });
+  }
+
+  // 2 & 3. Perbaikan Garis Oren (Glass Header saat scroll) & Garis Merah (Margin Kartu Kiosk)
+  function applyLayoutPolishes() {
+    // Garis Oren: Bar kategori & sticky wrapper diberi efek frosted glass saat digulir
+    const scrolled = window.scrollY > 16;
+    const stickyEls = Array.from(document.querySelectorAll('*')).filter((el) => {
+      if (el.id === 'atdrink-loyalty-card') return false;
+      const st = getComputedStyle(el);
+      return st.position === 'sticky' || st.position === 'fixed';
+    });
+
+    stickyEls.forEach((el) => {
+      const txt = el.textContent || '';
+      if (txt.includes('Semua') || txt.includes('Mode Kasir') || txt.includes('ROOM:')) {
+        if (scrolled) {
+          el.classList.add('atdrink-sticky-glass');
+        } else {
+          el.classList.remove('atdrink-sticky-glass');
+        }
+      }
+    });
+
+    // Garis Merah: Rapikan grid 3 kartu produk di Self-Order Kiosk agar tidak offside
+    const headings = Array.from(document.querySelectorAll('h1, h2, h3, div, p'));
+    const kioskTitle = headings.find(
+      (el) => el.textContent && el.textContent.trim() === 'Pesan Mandiri Tanpa Antre Kasir!'
+    );
+    if (kioskTitle && kioskTitle.parentElement) {
+      const box = kioskTitle.parentElement;
+      const grids = Array.from(box.querySelectorAll('div')).filter((d) => {
+        const st = getComputedStyle(d);
+        return (st.display === 'grid' || st.display === 'flex') && d.children.length === 3;
+      });
+      grids.forEach((grid) => {
+        grid.classList.add('atdrink-kiosk-grid-fix');
+        Array.from(grid.children).forEach((card) => {
+          card.classList.add('atdrink-kiosk-card-fix');
+        });
+      });
+    }
+  }
+
+  // 5. Sistem Poin Pelanggan (Rp 1.000 = 100 Poin) khusus di Tampilan Kasir
+  function commitPointsNow(manualAlert) {
+    const phoneInput = document.getElementById('adl-phone-input');
+    const nameInput = document.getElementById('adl-name-input');
+    if (!phoneInput) return;
+
+    const phone = normalizePhone(phoneInput.value);
+    if (!phone || phone.length < 8) {
+      if (manualAlert) alert('Masukkan No. HP / WhatsApp pelanggan minimal 8 digit terlebih dahulu.');
+      return;
+    }
+
+    const totalRp = detectCurrentCartTotal();
+    const earned = calcPointsFromRupiah(totalRp);
+    if (earned <= 0 && currentRedeem <= 0) {
+      if (manualAlert) alert('Belum ada nominal transaksi (minimal Rp 1.000 = 100 poin).');
+      return;
+    }
+
+    const members = loadMembers();
+    const existing = members[phone] || { phone, name: '', points: 0, txCount: 0 };
+    const nextBalance = Math.max(0, Number(existing.points || 0) - currentRedeem + earned);
+
+    members[phone] = {
+      phone,
+      name: (nameInput && nameInput.value.trim()) || existing.name || 'Pelanggan',
+      points: nextBalance,
+      txCount: Number(existing.txCount || 0) + 1,
+      updatedAt: new Date().toLocaleDateString('id-ID')
+    };
+
+    saveMembers(members);
+    currentRedeem = 0;
+    refreshLoyaltyUI();
+
+    if (manualAlert) {
+      alert(
+        `Poin berhasil dicatat!\nPelanggan: ${members[phone].name} (${phone})\nTambahan: +${earned.toLocaleString('id-ID')} poin\nTotal Saldo: ${nextBalance.toLocaleString('id-ID')} poin`
+      );
+    }
+  }
+
+  function refreshLoyaltyUI() {
+    const card = document.getElementById('atdrink-loyalty-card');
+    if (!card) return;
+
+    const isCust = isCustomerModeActive();
+    card.style.display = isCust ? 'none' : 'block';
+    if (isCust) return;
+
+    const phoneInput = document.getElementById('adl-phone-input');
+    const nameInput = document.getElementById('adl-name-input');
+    const phone = normalizePhone(phoneInput ? phoneInput.value : '');
+    const members = loadMembers();
+    const member = phone && members[phone] ? members[phone] : null;
+
+    if (member && nameInput && !nameInput.value && document.activeElement !== nameInput) {
+      nameInput.value = member.name || '';
+    }
+
+    const currentBal = member ? Number(member.points || 0) : 0;
+    if (currentRedeem > currentBal) currentRedeem = currentBal;
+
+    const totalRp = detectCurrentCartTotal();
+    const earned = calcPointsFromRupiah(totalRp);
+    const finalBal = Math.max(0, currentBal - currentRedeem + earned);
+
+    const balEl = document.getElementById('adl-val-current');
+    const earnEl = document.getElementById('adl-val-earn');
+    const finalEl = document.getElementById('adl-val-final');
+    if (balEl) balEl.textContent = currentBal.toLocaleString('id-ID');
+    if (earnEl) earnEl.textContent = `+${earned.toLocaleString('id-ID')}`;
+    if (finalEl) finalEl.textContent = finalBal.toLocaleString('id-ID');
+
+    const listBox = document.getElementById('atdrink-loyalty-member-list');
+    if (listBox) {
+      listBox.style.display = showMemberList ? 'block' : 'none';
+      if (showMemberList) {
+        const entries = Object.values(members).sort((a, b) => (b.points || 0) - (a.points || 0));
+        if (!entries.length) {
+          listBox.innerHTML = '<div style="color:#6b7c71;text-align:center;padding:6px;">Belum ada data poin pelanggan.</div>';
+        } else {
+          listBox.innerHTML = entries
+            .slice(0, 15)
+            .map(
+              (m) =>
+                `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 2px;border-bottom:1px solid #eef2ef;">
+                  <div><strong>${m.name || 'Pelanggan'}</strong> <span style="color:#6b7c71;">(${m.phone})</span></div>
+                  <div style="font-weight:800;color:#1e4d3b;">${Number(m.points || 0).toLocaleString('id-ID')} pts</div>
+                </div>`
+            )
+            .join('');
+        }
+      }
+    }
+  }
+
+  function mountLoyaltyWidget() {
+    if (isCustomerModeActive()) {
+      const existing = document.getElementById('atdrink-loyalty-card');
+      if (existing) existing.style.display = 'none';
+      return;
+    }
+
+    if (document.getElementById('atdrink-loyalty-card')) {
+      refreshLoyaltyUI();
+      return;
+    }
+
+    // Cari area keranjang / tombol pembayaran di Mode Kasir
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const payAnchor = buttons.find((b) => {
+      const t = (b.textContent || '').trim();
+      return (
+        t.includes('Bayar') ||
+        t.includes('Proses Pembayaran') ||
+        t.includes('Checkout') ||
+        t.includes('Cetak Struk')
+      );
+    });
+
+    if (!payAnchor || !payAnchor.parentNode) return;
+
+    const card = document.createElement('div');
+    card.id = 'atdrink-loyalty-card';
+    card.innerHTML = `
+      <div class="adl-header">
+        <div class="adl-title">★ Poin Pelanggan</div>
+        <div class="adl-rate-badge">Rp 1.000 = 100 Poin</div>
+      </div>
+      <div class="adl-row">
+        <input id="adl-phone-input" type="tel" inputmode="numeric" placeholder="No. HP / WA Pelanggan (08...)" />
+        <input id="adl-name-input" type="text" placeholder="Nama (Opsional)" style="max-width:38%;" />
+      </div>
+      <div class="adl-stats">
+        <div>
+          <div class="adl-stat-label">Saldo Lama</div>
+          <div class="adl-stat-val" id="adl-val-current">0</div>
+        </div>
+        <div>
+          <div class="adl-stat-label">Poin Order Ini</div>
+          <div class="adl-stat-val plus" id="adl-val-earn">+0</div>
+        </div>
+        <div>
+          <div class="adl-stat-label">Saldo Akhir</div>
+          <div class="adl-stat-val" id="adl-val-final">0</div>
+        </div>
+      </div>
+      <div class="adl-actions">
+        <button type="button" class="adl-btn-redeem" id="adl-btn-redeem">Tukar 500 Poin</button>
+        <button type="button" class="adl-btn-primary" id="adl-btn-save">+ Simpan Poin</button>
+        <button type="button" class="adl-btn-list" id="adl-btn-list">Daftar</button>
+      </div>
+      <div id="atdrink-loyalty-member-list" style="display:none;"></div>
+    `;
+
+    payAnchor.parentNode.insertBefore(card, payAnchor);
+
+    document.getElementById('adl-phone-input').addEventListener('input', () => {
+      currentRedeem = 0;
+      refreshLoyaltyUI();
+    });
+
+    document.getElementById('adl-btn-redeem').addEventListener('click', () => {
+      const phone = normalizePhone(document.getElementById('adl-phone-input').value);
+      const members = loadMembers();
+      const bal = phone && members[phone] ? Number(members[phone].points || 0) : 0;
+      if (bal < 500) {
+        alert('Saldo pelanggan minimal 500 poin untuk ditukar.');
+        return;
+      }
+      currentRedeem = currentRedeem === 500 ? 0 : 500;
+      document.getElementById('adl-btn-redeem').textContent =
+        currentRedeem > 0 ? 'Batal Tukar (-500)' : 'Tukar 500 Poin';
+      refreshLoyaltyUI();
+    });
+
+    document.getElementById('adl-btn-save').addEventListener('click', () => {
+      commitPointsNow(true);
+    });
+
+    document.getElementById('adl-btn-list').addEventListener('click', () => {
+      showMemberList = !showMemberList;
+      refreshLoyaltyUI();
+    });
+
+    refreshLoyaltyUI();
+  }
+
+  // Otomatis tambahkan poin saat transaksi lunas / struk dicetak (jika No. HP diisi)
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest('button');
+    if (!btn || btn.closest('#atdrink-loyalty-card')) return;
+    const txt = (btn.textContent || '').trim();
+    if (
+      txt.includes('Lunas') ||
+      txt.includes('Simulasi Bayar Sukses') ||
+      txt.includes('Konfirmasi Pembayaran') ||
+      txt.includes('Selesaikan')
+    ) {
+      const phoneInput = document.getElementById('adl-phone-input');
+      const phone = normalizePhone(phoneInput ? phoneInput.value : '');
+      const totalRp = detectCurrentCartTotal();
+      if (phone && totalRp >= 1000) {
+        const orderSig = `${phone}-${totalRp}-${Math.floor(Date.now() / 15000)}`;
+        if (!getCreditedOrders().includes(orderSig)) {
+          markOrderCredited(orderSig);
+          commitPointsNow(false);
+        }
+      }
+    }
+  });
+
+  window.addEventListener('scroll', applyLayoutPolishes, { passive: true });
+
+  const uiObserver = new MutationObserver(() => {
+    applyLayoutPolishes();
+    enforceStaticQrisCustomerLock();
+    mountLoyaltyWidget();
+  });
+
+  uiObserver.observe(document.body, { childList: true, subtree: true });
+  setTimeout(
 </body>
 </html>
