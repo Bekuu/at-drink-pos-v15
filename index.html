@@ -7,9 +7,6 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#1c2e24" />
-  <link rel="icon" type="image/png" href="icon-192.png" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="manifest" href="manifest.json" />
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <style>
@@ -2843,58 +2840,51 @@
     let bc = null;
 
     // ==================== HELPERS ====================
-    const $ = (id) => document.getElementById(id);
-    const formatRp = (n) => "Rp " + (n || 0).toLocaleString("id-ID");
+// ==================== HELPERS ====================
+const $ = (id) => document.getElementById(id);
+const formatRp = (n) => "Rp " + (n || 0).toLocaleString("id-ID");
 
-    function showToast(msg) {
-      const t = $("toast");
-      t.textContent = msg;
-      t.classList.remove("hidden");
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.add("hidden"), 2800);
-    }
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
-    function saveMenu(broadcast = true) {
-      localStorage.setItem("atdrink_menu_v4", JSON.stringify(menuItems));
-      if (broadcast && currentRole === "cashier") {
-        publishState({ type: "MENU_SYNC", menu: menuItems }); broadcastSettingsSync();
+// Hapus midtransServerKey dari payload MQTT publik
+function broadcastSettingsSync() {
+  if (currentRole === "cashier") {
+    publishState({
+      type: "SETTINGS_SYNC",
+      settings: {
+        qrisDataUrl: boothSettings.qrisDataUrl || "",
+        qrisDynamicEnabled: !!boothSettings.qrisDynamicEnabled,
+        midtransIsProduction: !!boothSettings.midtransIsProduction,
+        upcharge14oz: boothSettings.upcharge14oz || 3000,
+        custDisplayMode: boothSettings.custDisplayMode || "grid"
       }
-    }
+    });
+  }
+}
 
-    function saveTx() {
-      localStorage.setItem("atdrink_tx", JSON.stringify(transactions));
-      localStorage.setItem("atdrink_counter", String(txCounter));
-      updateReceiptNumberUI();
+// Beri waktu 5 detik agar kandidat IP lokal hotspot Android selesai terkumpul
+function waitIceGatheringComplete(pc) {
+  return new Promise((resolve) => {
+    if (pc.iceGatheringState === "complete") {
+      resolve();
+      return;
     }
-
-    function savePetty() {
-      localStorage.setItem("atdrink_petty", JSON.stringify(pettyCash));
-    }
-
-    function broadcastSettingsSync() {
-      if (currentRole === "cashier") {
-        publishState({
-          type: "SETTINGS_SYNC",
-          settings: {
-            qrisDataUrl: boothSettings.qrisDataUrl || "",
-            qrisDynamicEnabled: !!boothSettings.qrisDynamicEnabled,
-            midtransIsProduction: !!boothSettings.midtransIsProduction,
-            midtransServerKey: boothSettings.midtransServerKey || "",
-            upcharge14oz: boothSettings.upcharge14oz || 3000,
-            custDisplayMode: boothSettings.custDisplayMode || "grid"
-          }
-        });
+    const timer = setTimeout(resolve, 5000);
+    pc.onicegatheringstatechange = () => {
+      if (pc.iceGatheringState === "complete") {
+        clearTimeout(timer);
+        resolve();
       }
-    }
-
-    function saveSettings(broadcast = true) {
-      localStorage.setItem("atdrink_settings", JSON.stringify(boothSettings));
-      if (broadcast) broadcastSettingsSync();
-    }
-
-    function updateReceiptNumberUI() {
-      $("receiptNoDisplay").textContent = "#" + String(txCounter).padStart(3, "0");
-    }
+    };
+  });
+}
 
     // ==================== LIVE CLOCK ====================
     function updateLiveClock() {
@@ -4370,15 +4360,21 @@
     };
 
     $("btnResetDay").addEventListener("click", () => {
-      if (!confirm("Reset semua transaksi & pengeluaran hari ini?")) return;
-      transactions = [];
-      txCounter = 1;
-      pettyCash = { initialFloat: 0, expenses: [] };
-      saveTx();
-      savePetty();
-      renderReport();
-      showToast("Rekap harian direset");
-    });
+  if (!confirm("Reset semua transaksi & pengeluaran hari ini?")) return;
+  transactions = [];
+  txCounter = 1;
+  activeReceipt = null;
+  cart = [];
+  cashReceived = 0;
+  window.__atdrinkRedeemPoints = 0;
+  pettyCash = { initialFloat: 0, expenses: [] };
+  saveTx();
+  savePetty();
+  updateReceiptNumberUI();
+  renderCart();
+  renderReport();
+  showToast("Rekap harian direset");
+});
 
     $("btnExportCsv").addEventListener("click", () => {
       if (transactions.length === 0) {
@@ -5783,76 +5779,83 @@
     });
 
     $("btnKioskAddToCart").addEventListener("click", () => {
-      if (!kioskModDraft.item) return;
-      const unitPrice = kioskModDraft.item.price + (kioskModDraft.size === "14oz" ? (boothSettings.upcharge14oz || 3000) : 0);
-      const existing = kioskCart.find(
-        (c) =>
-          c.id === kioskModDraft.item.id &&
-          c.size === kioskModDraft.size &&
-          c.ice === kioskModDraft.ice &&
-          c.sugar === kioskModDraft.sugar
-      );
-      if (existing) {
-        existing.qty += kioskModDraft.qty;
-      } else {
-        kioskCart.push({
-          id: kioskModDraft.item.id,
-          name: kioskModDraft.item.name,
-          price: unitPrice,
-          size: kioskModDraft.size,
-          ice: kioskModDraft.ice,
-          sugar: kioskModDraft.sugar,
-          qty: kioskModDraft.qty
-        });
-      }
-      closeKioskModModal();
-      renderCustomerDynamicCatalog();
-      showToast(`${kioskModDraft.item.name} ditambahkan ke pesanan`);
+    $("btnKioskAddToCart").addEventListener("click", () => {
+  if (!kioskModDraft.item) return;
+
+  const stockLimit = kioskModDraft.item.stock;
+  const alreadyInKiosk = kioskCart
+    .filter((c) => c.id === kioskModDraft.item.id)
+    .reduce((sum, c) => sum + c.qty, 0);
+
+  if (stockLimit !== null && stockLimit !== undefined && alreadyInKiosk + kioskModDraft.qty > stockLimit) {
+    showToast(`Stok ${kioskModDraft.item.name} hanya tersisa ${stockLimit} cup`);
+    return;
+  }
+
+  const unitPrice = kioskModDraft.item.price + (kioskModDraft.size === "14oz" ? (boothSettings.upcharge14oz || 3000) : 0);
+  const existing = kioskCart.find(
+    (c) =>
+      c.id === kioskModDraft.item.id &&
+      c.size === kioskModDraft.size &&
+      c.ice === kioskModDraft.ice &&
+      c.sugar === kioskModDraft.sugar
+  );
+  if (existing) {
+    existing.qty += kioskModDraft.qty;
+  } else {
+    kioskCart.push({
+      id: kioskModDraft.item.id,
+      name: kioskModDraft.item.name,
+      price: unitPrice,
+      size: kioskModDraft.size,
+      ice: kioskModDraft.ice,
+      sugar: kioskModDraft.sugar,
+      qty: kioskModDraft.qty
     });
+  }
+  closeKioskModModal();
+  renderCustomerDynamicCatalog();
+  showToast(`${kioskModDraft.item.name} ditambahkan ke pesanan`);
+});
 
-    $("btnAcceptKioskOrder").addEventListener("click", () => {
-      if (incomingKioskQueue.length === 0) return;
-      const ord = incomingKioskQueue.shift();
-      renderIncomingKioskBanner();
+$("btnAcceptKioskOrder").addEventListener("click", () => {
+  if (incomingKioskQueue.length === 0) return;
+  const ord = incomingKioskQueue.shift();
+  renderIncomingKioskBanner();
 
-      cart = (ord.items || []).map((it) => ({
-        id: it.id,
-        name: it.name,
-        price: it.price,
-        size: it.size,
-        ice: it.ice,
-        sugar: it.sugar,
-        qty: it.qty
-      }));
+  cart = (ord.items || []).map((it) => ({
+    cartKey: `${it.id}_${it.size}_${it.ice}_${it.sugar}`,
+    id: it.id,
+    name: it.name,
+    price: it.price,
+    size: it.size,
+    ice: it.ice,
+    sugar: it.sugar,
+    qty: it.qty
+  }));
 
-      const typeTag = ord.orderType === "Bawa Pulang" ? " (Takeaway)" : "";
-      $("custNameInput").value = (ord.customer || "Pelanggan") + typeTag;
+  const typeTag = ord.orderType === "Bawa Pulang" ? " (Takeaway)" : "";
+  $("custNameInput").value = (ord.customer || "Pelanggan") + typeTag;
 
-      const targetPay = ord.payMethod === "QRIS" ? "QRIS" : "CASH";
-      const payEl = document.querySelector(`.pay-card[data-pay="${targetPay}"]`);
-      if (payEl) payEl.click();
+  const targetPay = ord.payMethod === "QRIS" ? "QRIS" : "CASH";
+  const payEl = document.querySelector(`.pay-card[data-pay="${targetPay}"]`);
+  if (payEl) payEl.click();
 
-      renderCart();
-      if (ord.photoDataUrl) {
-        const draftWithPhoto = buildDraftOrder();
-        if (draftWithPhoto) {
-          draftWithPhoto.photoDataUrl = ord.photoDataUrl;
-          draftWithPhoto.frameStyle = ord.frameStyle || "classic";
-          activeReceipt = draftWithPhoto;
-          openReceiptTab(activeReceipt);
-          showToast(`Pesanan + Foto ${ord.customer} siap cetak!`);
-          return;
-        }
-      }
-      document.querySelector('[data-tab="tabOrder"]').click();
-      showToast(`Pesanan ${ord.customer} dimuat ke kasir!`);
-    });
-
-    $("btnDismissKioskOrder").addEventListener("click", () => {
-      incomingKioskQueue.shift();
-      renderIncomingKioskBanner();
-      showToast("Notifikasi pesanan kiosk ditutup");
-    });
+  renderCart();
+  if (ord.photoDataUrl) {
+    const draftWithPhoto = buildDraftOrder();
+    if (draftWithPhoto) {
+      draftWithPhoto.photoDataUrl = ord.photoDataUrl;
+      draftWithPhoto.frameStyle = ord.frameStyle || "classic";
+      activeReceipt = draftWithPhoto;
+      openReceiptTab(activeReceipt);
+      showToast(`Pesanan + Foto ${ord.customer} siap cetak!`);
+      return;
+    }
+  }
+  document.querySelector('[data-tab="tabOrder"]').click();
+  showToast(`Pesanan ${ord.customer} dimuat ke kasir!`);
+});
 
     // ==================== BOOTH SETTINGS MODAL ====================
     window.openSettingsModal = () => {
@@ -6229,8 +6232,7 @@
 
   observer.observe(document.body, { childList: true, subtree: true });
 })();
-</script>
-  <style id="atdrink-ui-polish-v16">
+    
   /* 4. Perbaikan Garis Biru: Hilangkan geser kanan-kiri (oblak) & ruang putih tepi kanan */
   html, body {
     overflow-x: hidden !important;
@@ -6249,7 +6251,10 @@
   #root > div, main, header, nav {
     max-width: 100vw !important;
   }
-
+.shell-inner, .main-wrap, .cust-inner, main, header, nav {
+  max-width: 100vw !important;
+}
+    
   /* 2. Perbaikan Garis Oren: Bar kategori & sticky header semi-transparan lembut saat digulir */
   .atdrink-sticky-glass {
     background: rgba(28, 46, 36, 0.78) !important;
